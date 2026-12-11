@@ -366,7 +366,7 @@ export default async function handler(req, res) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy',
-    "frame-ancestors 'self' https://app.gohighlevel.com https://app.leadconnectorhq.com; object-src 'none'; base-uri 'none'");
+    "frame-ancestors 'self' https://app.gohighlevel.com https://app.leadconnectorhq.com https://marketplace.gohighlevel.com; object-src 'none'; base-uri 'none'");
   try { await route(req, res); }
   catch (error) {
     if (!(error instanceof Failure)) console.error('Request failed:', error.name);

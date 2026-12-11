@@ -125,7 +125,9 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
       headers: { Authorization: 'Bearer ' + token, Origin: origin, 'Content-Type': 'application/json' },
       body: payload && JSON.stringify(payload),
     });
-    assert.equal((await fetch(origin + '/probe')).status, 200);
+    const probe = await fetch(origin + '/probe');
+    assert.equal(probe.status, 200);
+    assert.match(probe.headers.get('content-security-policy'), /frame-ancestors[^;]*https:\/\/marketplace\.gohighlevel\.com/);
     assert.equal((await fetch(origin + '/api/desk?__desk_route=/probe')).status, 200);
     assert.equal((await fetch(origin + '/api/desk?__desk_route=/api/config')).status, 200);
     assert.equal((await fetch(origin + '/api/status')).status, 401);
