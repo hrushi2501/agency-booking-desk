@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/desk.mjs": { "maxDuration": 45, "includeFiles": "public/**" }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/desk?__desk_route=/" },
+    { "source": "/probe", "destination": "/api/desk?__desk_route=/probe" },
+    { "source": "/oauth/callback", "destination": "/api/desk?__desk_route=/oauth/callback" },
+    { "source": "/api/:action(config|status|install|calendars|contacts|slots|bookings)", "destination": "/api/desk?__desk_route=/api/:action" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "agency-booking-desk",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env local.mjs",
+    "check": "node --check server.mjs && node --check storage.mjs && node --check public/app.js"
+  }
+}

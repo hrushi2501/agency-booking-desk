@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agency Booking Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar"><div class="brand"><span class="mark" aria-hidden="true">▦</span> Agency Booking Desk</div><button id="signout" class="secondary" hidden>Sign out</button></header>
+  <main>
+    <div class="intro"><p class="eyebrow">HIGHLEVEL SANDBOX</p><h1 id="heading">Book an appointment</h1><p id="subtitle">Find a contact and reserve a time on an available calendar.</p></div>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="auth" class="card auth">
+      <h2>Connect your Google account</h2>
+      <p>Use the Google account authorized for this demo.</p>
+      <button id="signin" disabled>Continue with Google</button>
+    </section>
+    <details id="integration" class="card" open hidden>
+      <summary>Integration status</summary>
+      <dl><dt>Google identity</dt><dd id="identity"></dd><dt>HighLevel OAuth</dt><dd id="oauth"></dd><dt>Sandbox location</dt><dd id="location"></dd></dl>
+      <button id="install" class="secondary">Start sandbox install</button>
+      <a id="probe" href="/probe" target="_blank" rel="noopener">Open connection check</a>
+    </details>
+    <div id="workflow" class="grid" hidden>
+      <section class="card">
+        <h2>Contact</h2>
+        <form id="search">
+          <label for="query">Email or international phone number</label>
+          <div class="row"><input id="query" required maxlength="254" placeholder="alex@example.com"><button>Search</button></div>
+        </form>
+        <div id="contacts" class="choices"></div>
+        <form id="create" hidden>
+          <label for="name">First name</label>
+          <div class="row"><input id="name" required maxlength="80" autocomplete="off"><button class="secondary">Create contact</button></div>
+        </form>
+        <p id="selected" class="chosen" hidden></p>
+      </section>
+      <section class="card">
+        <h2>Calendar and time</h2>
+        <label for="calendars">Calendar</label>
+        <select id="calendars"><option value="">Choose a calendar</option></select>
+        <p id="timezone"></p>
+        <button id="refresh" class="secondary" disabled>Refresh availability</button>
+        <div id="slots" class="choices"></div>
+        <button id="book" disabled>Book appointment</button>
+      </section>
+    </div>
+    <section id="receipt" class="card receipt" hidden>
+      <h2>Appointment booked</h2><p id="receipt-time"></p>
+      <dl><dt>Appointment ID</dt><dd id="receipt-id"></dd></dl>
+      <div class="row"><a id="native-contact" target="_blank" rel="noopener">Open HighLevel contact</a><a id="native-calendar" target="_blank" rel="noopener">Open HighLevel Calendars</a></div>
+    </section>
+  </main>
+</body>
+</html>

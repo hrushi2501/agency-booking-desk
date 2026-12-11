@@ -1,0 +1,37 @@
+:root{font-family:system-ui,sans-serif;color:#172b29;background:#f4f7f4;line-height:1.5;--green:#145a4b;--line:#d9e3dc;--muted:#4b625c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem max(5vw,1rem);background:#173c34;color:white}
+.brand{display:flex;align-items:center;gap:.75rem;font-weight:750}
+.mark{background:#d2e9d9;color:#173c34;border-radius:.5rem;padding:.1rem .55rem;font-size:1.35rem}
+main{max-width:1100px;margin:auto;padding:clamp(1rem,4vw,3rem)}
+.intro{margin-bottom:1.6rem}
+.eyebrow{color:var(--green);font-size:.74rem;font-weight:800;letter-spacing:.13em}
+h1{font-size:clamp(2rem,5vw,3.3rem);letter-spacing:-.055em;line-height:1.04;margin:.3rem 0 .7rem}
+h2{font-size:1.2rem;margin:0 0 .65rem}
+p{color:var(--muted);margin:.55rem 0 1rem}
+.card{background:white;border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,2vw,1.5rem);margin-bottom:1rem}
+.auth{max-width:520px}
+summary{font-weight:750;cursor:pointer}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;font-size:.88rem}
+dt{color:var(--muted)}
+dd{margin:0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+label{display:block;font-weight:650;margin:.5rem 0;font-size:.9rem}
+input,select,button{font:inherit;border:1px solid #9cb0a8;border-radius:.5rem;padding:.58rem .75rem}
+input,select{min-width:0;width:100%;background:white;color:inherit}
+button{background:var(--green);color:white;border-color:var(--green);font-weight:680;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.secondary,.choices button{background:white;color:var(--green);border-color:#a8bdb3}
+button[aria-pressed=true]{background:#d8efe1;border-color:var(--green)}
+:focus-visible{outline:3px solid #218d70;outline-offset:2px}
+.row,.choices{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
+.row input{flex:1 1 12rem}
+.choices{margin:.85rem 0}
+.notice,.chosen{padding:.7rem .9rem;border-radius:.5rem;background:#e1f1e6;color:#214a37}
+.notice[data-error=true]{background:#fcebe6;color:#792e20}
+.receipt{border-left:5px solid var(--green)}
+a{color:var(--green);font-weight:650}
+#probe{margin-left:.7rem}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.row{align-items:stretch}}
