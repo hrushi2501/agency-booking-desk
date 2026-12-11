@@ -9,10 +9,40 @@ import { spawn } from 'node:child_process';
 if (process.env.DESK_SMOKE_CHILD === '1') {
   const { publicKey, start } = JSON.parse(process.env.DESK_FIXTURE);
   let created = false;
+  let appointments = 0;
+  const values = new Map();
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {
     const url = new URL(input);
     const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });
+    if (url.hostname === 'redis.example.com') {
+      assert.equal(options.headers.Authorization, 'Bearer redis-fixture');
+      const [command, key, value, option, ...rest] = JSON.parse(options.body);
+      let result;
+      switch (command) {
+        case 'GET':
+          result = values.get(key) ?? null;
+          break;
+        case 'GETDEL':
+          result = values.get(key) ?? null;
+          values.delete(key);
+          break;
+        case 'SET':
+          result = option === 'NX' && values.has(key) ? null : 'OK';
+          if (result) values.set(key, value);
+          break;
+        case 'DEL':
+          result = Number(values.delete(key));
+          break;
+        case 'EVAL':
+          assert.equal(value, 1);
+          result = Number(values.get(option) === rest[0] && values.delete(option));
+          break;
+        default:
+          throw new Error('Unexpected Redis command: ' + command);
+      }
+      return reply({ result });
+    }
     if (url.hostname === 'www.googleapis.com') return reply({ test: publicKey });
     if (url.hostname !== 'services.leadconnectorhq.com') return realFetch(input, options);
     const path = url.pathname;
@@ -32,12 +62,14 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
     if (path === '/calendars/calendar/free-slots') return reply({ [start.slice(0, 10)]: { slots: [start] } });
     if (path === '/calendars/events/appointments') {
       assert.equal(JSON.parse(options.body).ignoreFreeSlotValidation, false);
+      assert.equal(++appointments, 1, 'Provider must receive a single booking request');
       return reply({ id: 'appointment' }, 201);
     }
     throw new Error('Unexpected provider request');
   };
   await import('./local.mjs');
 } else {
+  const redis = process.argv.includes('--redis');
   const portProbe = createServer();
   await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
   const port = portProbe.address().port;
@@ -54,6 +86,10 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
       FIREBASE_CONFIG: '{"projectId":"fixture"}', TOKEN_KEY: randomBytes(32).toString('base64'),
       HIGHLEVEL_CLIENT_ID: 'test', HIGHLEVEL_CLIENT_SECRET: 'test',
       HIGHLEVEL_INSTALL_URL: 'https://marketplace.gohighlevel.com/oauth/chooselocation',
+      VERCEL: redis ? '1' : '',
+      UPSTASH_REDIS_REST_URL: redis ? 'https://redis.example.com' : '',
+      UPSTASH_REDIS_REST_TOKEN: redis ? 'redis-fixture' : '',
+      KV_REST_API_URL: '', KV_REST_API_TOKEN: '',
     },
   });
   try {
@@ -75,6 +111,8 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
       body: payload && JSON.stringify(payload),
     });
     assert.equal((await fetch(origin + '/probe')).status, 200);
+    assert.equal((await fetch(origin + '/api/desk?__desk_route=/probe')).status, 200);
+    assert.equal((await fetch(origin + '/api/desk?__desk_route=/api/config')).status, 200);
     assert.equal((await fetch(origin + '/api/status')).status, 401);
     assert.equal((await api('status').then(r => r.json())).installed, false);
     const launched = await api('install', {});
@@ -95,7 +133,7 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
     const receipt = await api('bookings', payload).then(r => r.json());
     assert.equal(receipt.appointmentId, 'appointment');
     assert.deepEqual(await api('bookings', payload).then(r => r.json()), receipt);
-    console.log('Passed: authenticated access, OAuth state rejection and replay prevention, location install, contacts, slots, booking and retry.');
+    console.log((redis ? 'Redis fixture' : 'SQLite fixture') + ' passed: authenticated access, OAuth state rejection and replay prevention, location install, contacts, slots, booking and retry.');
   } finally {
     child.kill();
     await new Promise(resolve => child.once('close', resolve));

@@ -4,7 +4,7 @@ A private HighLevel Marketplace demo for one sandbox location. The connection ch
 
 ## Run locally
 
-Requires Node.js 22.13+ with SQLite support. There are no npm dependencies.
+Use Node.js 24 LTS with SQLite support. There are no npm dependencies.
 
 ```sh
 cp .env.example .env
@@ -12,9 +12,31 @@ npm run check
 npm start
 ```
 
-## Live setup
+## Deploy to Vercel
 
-1. Run a single Node instance behind a stable HTTPS origin, with a persistent writable `data/` directory. For a Mac-hosted demo, point an HTTPS tunnel to port 3000 and keep the process running. For a remote Node host, set `BIND_HOST=0.0.0.0` when required by its proxy. Set `ORIGIN` to the externally visible origin. Generate `TOKEN_KEY` with `openssl rand -base64 32`. Keep the key, OAuth client secret, and data directory private.
+Import the private GitHub repository with the Other framework preset and Node.js 24. Use the stable production HTTPS URL for both the Custom Page and OAuth callback. The backend defaults to `VERCEL_PROJECT_PRODUCTION_URL`; set `ORIGIN` if using a different production domain. The production URL must accept requests from HighLevel without a Vercel sign-in challenge. The desk itself checks Firebase identity before allowing API access.
+
+Connect a free Upstash Redis database to the Production environment. The integration injects the REST URL and token. Both `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and `KV_REST_API_URL` / `KV_REST_API_TOKEN` are supported. Use a database dedicated to this demo. Deployment without Redis can display the probe; OAuth installation and booking require persistent storage.
+
+Configure the remaining Production values, then redeploy.
+
+| Variable | Value |
+| --- | --- |
+| `ORIGIN` | Stable HTTPS origin if it differs from Vercel’s production domain |
+| `FIREBASE_CONFIG` | One-line Firebase web app config JSON |
+| `OPERATOR_EMAIL` | Google account allowed to use the demo |
+| `LOCATION_ID` | `fFLUTA2P3fkv6gTSri2a` |
+| `BOOKING_TIMEZONE` | Time zone shown in the desk, such as `Asia/Kolkata` |
+| `HIGHLEVEL_CLIENT_ID` | Private Marketplace app OAuth client ID |
+| `HIGHLEVEL_CLIENT_SECRET` | Private Marketplace app OAuth client secret |
+| `HIGHLEVEL_INSTALL_URL` | Marketplace OAuth chooser URL from App Auth |
+| `TOKEN_KEY` | Stable encrypted-at-rest token key generated with `openssl rand -base64 32` |
+
+For a local HTTPS tunnel, point the tunnel to port 3000, set `ORIGIN` to its HTTPS URL, and keep the Node process and writable `data/` directory available. Generate the same `TOKEN_KEY` locally and keep the key, credentials and data directory private.
+
+## Connect the live Marketplace app
+
+1. Deploy the backend and verify `/probe` loads over the production HTTPS URL.
 2. In Firebase project `temp-a631f`, register a web app, enable Google in Authentication and add the HTTPS hostname to Authorized Domains. Copy its public web config as one-line JSON into `FIREBASE_CONFIG` and set `OPERATOR_EMAIL` to the allowed Google account. Keep Firebase's configured authDomain and validate the popup from the actual HighLevel iframe.
 3. In Marketplace **Advanced Settings → App Auth**, register the exact `https://YOUR-HOST/oauth/callback` redirect. Configure these scopes: `contacts.readonly`, `contacts.write`, `calendars.readonly`, `calendars/events.write`. Set the client ID and secret locally. Set `HIGHLEVEL_INSTALL_URL` to the OAuth chooser URL from App Auth, with its client, scope and redirect parameters preserved. If using the draft version's Test Link, open its install flow and use the resulting chooser URL with its version parameters preserved. Confirm the app stays private and install only in `fFLUTA2P3fkv6gTSri2a`.
 4. Point the Custom Page at `https://YOUR-HOST/probe` for the first proof. In a top-level tab at that URL, choose your Google account and press **Start sandbox install**. The app binds a single-use state to the browser, exchanges the authorization code, validates the location and scopes, and tests the token by listing calendars. A successful callback returns to a clean URL and shows a connection confirmation.
@@ -27,4 +49,4 @@ npm start
 - Open **Integration status** to show the verified Google identity and location-scoped OAuth install. The check lists calendars without exposing tokens.
 - Find or create a contact, book a slot, and show both native records. Use the appointment ID in the receipt if the Calendars screen needs filtering.
 
-The browser uses Firebase sign-in and the server verifies the signed Firebase ID token, provider and allowed email. Booking requests use the server's fixed HighLevel location. The encrypted OAuth credentials and booking receipts persist locally. Refresh is serialized within the server instance. A request with an uncertain booking result requires checking native Calendars before retrying.
+The browser uses Firebase sign-in and the server verifies the signed Firebase ID token, provider and allowed email. Booking requests use the server's fixed HighLevel location. Encrypted OAuth credentials and booking receipts persist in SQLite locally or Upstash Redis on Vercel. An installation lock serializes token exchange and refresh across concurrent instances. A request with an uncertain booking result requires checking native Calendars before retrying.
