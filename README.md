@@ -4,10 +4,11 @@ A private HighLevel Marketplace demo for one sandbox location. The connection ch
 
 ## Run locally
 
-Use Node.js 24 LTS with SQLite support. There are no npm dependencies.
+Use Node.js 24 LTS with SQLite support.
 
 ```sh
 cp .env.example .env
+npm ci
 npm run check
 npm start
 ```
@@ -16,7 +17,7 @@ npm start
 
 Import the private GitHub repository with the Other framework preset and Node.js 24. Use the stable production HTTPS URL for both the Custom Page and OAuth callback. The backend defaults to `VERCEL_PROJECT_PRODUCTION_URL`; set `ORIGIN` if using a different production domain. The production URL must accept requests from HighLevel without a Vercel sign-in challenge. The desk itself checks Firebase identity before allowing API access.
 
-Connect a free Upstash Redis database to the Production environment. The integration injects the REST URL and token. Both `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and `KV_REST_API_URL` / `KV_REST_API_TOKEN` are supported. Use a database dedicated to this demo. Deployment without Redis can display the probe; OAuth installation and booking require persistent storage.
+Connect a free Upstash Redis database to the Production environment. The integration injects the REST URL and token. Both `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and `KV_REST_API_URL` / `KV_REST_API_TOKEN` are supported. Use a database dedicated to this demo. A free Neon Postgres project linked to the Production environment also works through `DATABASE_URL` or `POSTGRES_URL`; the app creates its own table over a TLS-verified connection. Use a database dedicated to the demo. Deployment without persistent storage can display the probe; OAuth installation and booking require storage.
 
 Configure the remaining Production values, then redeploy.
 
@@ -50,4 +51,4 @@ For a local HTTPS tunnel, point the tunnel to port 3000, set `ORIGIN` to its HTT
 - Open **Integration status** to show the verified Google identity and location-scoped OAuth install. The check lists calendars without exposing tokens.
 - Find or create a contact, book a slot, and show both native records. Use the appointment ID in the receipt if the Calendars screen needs filtering.
 
-The browser uses Firebase sign-in and the server verifies the signed Firebase ID token, provider and allowed email. Booking requests use the server's fixed HighLevel location. Encrypted OAuth credentials and booking receipts persist in SQLite locally or Upstash Redis on Vercel. An installation lock serializes token exchange and refresh across concurrent instances. A request with an uncertain booking result requires checking native Calendars before retrying.
+The browser uses Firebase sign-in and the server verifies the signed Firebase ID token, provider and allowed email. Booking requests use the server's fixed HighLevel location. Encrypted OAuth credentials and booking receipts persist in SQLite locally or in Upstash Redis or Postgres on Vercel. An installation lock serializes token exchange and refresh across concurrent instances. A request with an uncertain booking result requires checking native Calendars before retrying.

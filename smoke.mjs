@@ -81,7 +81,8 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
   await import('./local.mjs');
 } else {
   const redis = process.argv.includes('--redis');
-  const company = redis;
+  const postgres = process.argv.includes('--postgres');
+  const company = redis || postgres;
   const portProbe = createServer();
   await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
   const port = portProbe.address().port;
@@ -102,6 +103,8 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
       UPSTASH_REDIS_REST_URL: redis ? 'https://redis.example.com' : '',
       UPSTASH_REDIS_REST_TOKEN: redis ? 'redis-fixture' : '',
       KV_REST_API_URL: '', KV_REST_API_TOKEN: '',
+      BOOKING_DATABASE_URL: postgres ? process.env.BOOKING_DATABASE_URL : '',
+      DATABASE_URL: '', POSTGRES_URL: '',
     },
   });
   try {
@@ -145,7 +148,7 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
     const receipt = await api('bookings', payload).then(r => r.json());
     assert.equal(receipt.appointmentId, 'appointment');
     assert.deepEqual(await api('bookings', payload).then(r => r.json()), receipt);
-    console.log((redis ? 'Redis fixture' : 'SQLite fixture') + ' passed: authenticated access, OAuth state rejection and replay prevention, location install, contacts, slots, booking and retry.');
+    console.log((postgres ? 'Postgres fixture' : redis ? 'Redis fixture' : 'SQLite fixture') + ' passed: authenticated access, OAuth state rejection and replay prevention, location install, contacts, slots, booking and retry.');
   } finally {
     child.kill();
     await new Promise(resolve => child.once('close', resolve));

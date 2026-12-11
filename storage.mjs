@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { postgres } from './storage-postgres.mjs';
 
 const restUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const restToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
@@ -75,5 +76,7 @@ export function createStorage(locationId) {
     if (!restUrl.startsWith('https://')) throw new Error('Redis REST URL must use HTTPS.');
     return redis(locationId);
   }
+  const databaseUrl = process.env.BOOKING_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (databaseUrl) return postgres(locationId, databaseUrl);
   return process.env.VERCEL ? null : sqlite();
 }
