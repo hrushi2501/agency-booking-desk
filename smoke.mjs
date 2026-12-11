@@ -7,7 +7,7 @@ import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 
 if (process.env.DESK_SMOKE_CHILD === '1') {
-  const { publicKey, start } = JSON.parse(process.env.DESK_FIXTURE);
+  const { publicKey, start, company } = JSON.parse(process.env.DESK_FIXTURE);
   let created = false;
   let appointments = 0;
   const values = new Map();
@@ -48,9 +48,20 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
     const path = url.pathname;
     if (path === '/oauth/token') {
       assert.equal(options.body.get('code'), 'test-code');
+      const userType = company ? 'Company' : 'Location';
+      assert.equal(options.body.get('user_type'), userType);
       return reply({
-        access_token: 'test-access', refresh_token: 'test-refresh', expires_in: 86400,
-        userType: 'Location', locationId: 'fixture',
+        access_token: company ? 'company-access' : 'test-access', refresh_token: 'test-refresh', expires_in: 86400,
+        userType, locationId: company ? undefined : 'fixture', companyId: company ? 'fixture-agency' : undefined,
+        scope: company ? 'oauth.write' : 'contacts.readonly contacts.write calendars.readonly calendars/events.write',
+      });
+    }
+    if (path === '/oauth/locationToken') {
+      assert.equal(options.headers.Authorization, 'Bearer company-access');
+      assert.equal(options.body.get('companyId'), 'fixture-agency');
+      assert.equal(options.body.get('locationId'), 'fixture');
+      return reply({
+        access_token: 'test-access', expires_in: 86400, locationId: 'fixture',
         scope: 'contacts.readonly contacts.write calendars.readonly calendars/events.write',
       });
     }
@@ -70,6 +81,7 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
   await import('./local.mjs');
 } else {
   const redis = process.argv.includes('--redis');
+  const company = redis;
   const portProbe = createServer();
   await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
   const port = portProbe.address().port;
@@ -81,10 +93,10 @@ if (process.env.DESK_SMOKE_CHILD === '1') {
   const child = spawn(process.execPath, [new URL(import.meta.url).pathname], {
     cwd: temp, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, DESK_SMOKE_CHILD: '1', PORT: String(port), ORIGIN: origin,
-      DESK_FIXTURE: JSON.stringify({ publicKey: publicKey.export({ type: 'spki', format: 'pem' }), start }),
+      DESK_FIXTURE: JSON.stringify({ publicKey: publicKey.export({ type: 'spki', format: 'pem' }), start, company }),
       BIND_HOST: '127.0.0.1', LOCATION_ID: 'fixture', OPERATOR_EMAIL: 'demo@example.com',
       FIREBASE_CONFIG: '{"projectId":"fixture"}', TOKEN_KEY: randomBytes(32).toString('base64'),
-      HIGHLEVEL_CLIENT_ID: 'test', HIGHLEVEL_CLIENT_SECRET: 'test',
+      HIGHLEVEL_INSTALL_TYPE: company ? 'Company' : 'Location', HIGHLEVEL_CLIENT_ID: 'test', HIGHLEVEL_CLIENT_SECRET: 'test',
       HIGHLEVEL_INSTALL_URL: 'https://marketplace.gohighlevel.com/oauth/chooselocation',
       VERCEL: redis ? '1' : '',
       UPSTASH_REDIS_REST_URL: redis ? 'https://redis.example.com' : '',

@@ -8,6 +8,8 @@ const origin = new URL(env.ORIGIN || (env.VERCEL_PROJECT_PRODUCTION_URL
 const secure = origin.startsWith('https:');
 const callback = origin + '/oauth/callback';
 const locationId = env.LOCATION_ID || 'fFLUTA2P3fkv6gTSri2a';
+const installType = env.HIGHLEVEL_INSTALL_TYPE || 'Company';
+if (!['Company', 'Location'].includes(installType)) throw new Error('Invalid HighLevel install type.');
 const timezone = env.BOOKING_TIMEZONE || 'Asia/Kolkata';
 const firebase = JSON.parse(env.FIREBASE_CONFIG || '{}');
 const operatorEmail = env.OPERATOR_EMAIL?.trim().toLowerCase();
@@ -45,26 +47,52 @@ async function readToken() {
   const bytes = Buffer.from(stored, 'base64');
   const cipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
   cipher.setAuthTag(bytes.subarray(12, 28));
-  return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]));
+  const record = JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]));
+  return record.access_token ? { location: record } : record;
 }
 
-async function exchange(fields) {
+async function exchange(userType, fields) {
   const response = await fetch(upstream + '/oauth/token', {
     method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: { Accept: 'application/json' },
     body: new URLSearchParams({
       client_id: env.HIGHLEVEL_CLIENT_ID, client_secret: env.HIGHLEVEL_CLIENT_SECRET,
-      user_type: 'Location', redirect_uri: callback, ...fields,
+      user_type: userType, redirect_uri: callback, ...fields,
     }),
   });
   if (!response.ok) fail(502, 'HighLevel rejected the token exchange (' + response.status + ').');
   const token = await response.json();
-  if (token.userType !== 'Location' || token.locationId !== locationId)
-    fail(403, 'HighLevel returned a token for a different account or token type.');
-  if (!token.access_token || !token.refresh_token || !(Number(token.expires_in) > 0))
+  if (token.userType !== userType) fail(403, 'HighLevel returned a different OAuth token type.');
+  if (!token.refresh_token) fail(502, 'HighLevel did not provide a refresh token.');
+  if (userType === 'Company') {
+    if (!token.companyId || !token.scope?.split(/\s+/).includes('oauth.write'))
+      fail(403, 'The agency install must grant oauth.write.');
+    return validToken(token);
+  }
+  return validLocationToken(token);
+}
+
+function validToken(token) {
+  if (!token.access_token || !(Number(token.expires_in) > 0))
     fail(502, 'HighLevel returned incomplete token data.');
+  return { ...token, expiresAt: Date.now() + Number(token.expires_in) * 1000 };
+}
+
+function validLocationToken(token) {
+  if (token.locationId !== locationId) fail(403, 'HighLevel returned a token for a different location.');
   if (!scopes.every(scope => token.scope?.split(/\s+/).includes(scope)))
     fail(403, 'The install is missing one or more required scopes.');
-  return { ...token, expiresAt: Date.now() + Number(token.expires_in) * 1000 };
+  return validToken(token);
+}
+
+async function locationToken(company) {
+  const response = await fetch(upstream + '/oauth/locationToken', {
+    method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: { Authorization: 'Bearer ' + company.access_token, Version: '2021-07-28', Accept: 'application/json' },
+    body: new URLSearchParams({ companyId: company.companyId, locationId }),
+  });
+  if (!response.ok) fail(502, 'HighLevel could not create a token for the sandbox location (' + response.status + ').');
+  return validLocationToken(await response.json());
 }
 
 async function withInstallLock(action) {
@@ -82,13 +110,21 @@ async function accessToken() {
   if (!storage) fail(503, 'Configure persistent storage for the HighLevel connection.');
   const token = await readToken();
   if (!token) fail(409, 'Install the Marketplace app in the sandbox first.');
-  if (token.expiresAt > Date.now() + 60000) return token.access_token;
+  if (token.location.expiresAt > Date.now() + 60000) return token.location.access_token;
   refreshing ??= withInstallLock(async () => {
     const latest = await readToken();
-    if (latest.expiresAt > Date.now() + 60000) return latest.access_token;
-    const next = await exchange({ grant_type: 'refresh_token', refresh_token: latest.refresh_token });
-    await storeToken(next);
-    return next.access_token;
+    if (latest.location.expiresAt > Date.now() + 60000) return latest.location.access_token;
+    if (latest.company) {
+      if (latest.company.expiresAt <= Date.now() + 60000) {
+        latest.company = await exchange('Company', { grant_type: 'refresh_token', refresh_token: latest.company.refresh_token });
+        await storeToken(latest);
+      }
+      latest.location = await locationToken(latest.company);
+    } else {
+      latest.location = await exchange('Location', { grant_type: 'refresh_token', refresh_token: latest.location.refresh_token });
+    }
+    await storeToken(latest);
+    return latest.location.access_token;
   }).finally(() => { refreshing = undefined; });
   return refreshing;
 }
@@ -269,9 +305,12 @@ async function route(req, res) {
     if (!code || code.length > 2048) return finishInstall(res, 'code');
     try {
       await withInstallLock(async () => {
-        const token = await exchange({ grant_type: 'authorization_code', code });
-        await calendars(token.access_token);
-        await storeToken(token);
+        const token = await exchange(installType, { grant_type: 'authorization_code', code });
+        const record = installType === 'Company'
+          ? { company: token, location: await locationToken(token) }
+          : { location: token };
+        await calendars(record.location.access_token);
+        await storeToken(record);
       });
       return finishInstall(res, 'connected');
     } catch (error) {

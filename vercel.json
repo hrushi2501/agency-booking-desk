@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "functions": {
-    "api/desk.mjs": { "maxDuration": 45, "includeFiles": "public/**" }
+    "api/desk.mjs": { "maxDuration": 60, "includeFiles": "public/**" }
   },
   "rewrites": [
     { "source": "/", "destination": "/api/desk?__desk_route=/" },

@@ -34,7 +34,7 @@ function sqlite() {
     releaseBooking: fingerprint => db.prepare('DELETE FROM bookings WHERE fingerprint = ?').run(fingerprint),
     lockInstall(owner) {
       db.prepare('DELETE FROM install_lock WHERE expires <= ?').run(Date.now());
-      return Boolean(db.prepare('INSERT OR IGNORE INTO install_lock VALUES (1, ?, ?)').run(owner, Date.now() + 45000).changes);
+      return Boolean(db.prepare('INSERT OR IGNORE INTO install_lock VALUES (1, ?, ?)').run(owner, Date.now() + 75000).changes);
     },
     unlockInstall: owner => db.prepare('DELETE FROM install_lock WHERE owner = ?').run(owner),
   };
@@ -63,7 +63,7 @@ function redis(locationId) {
     reserveBooking: async fingerprint => await command('SET', key('booking:' + fingerprint), pending, 'NX') === 'OK',
     saveBooking: (fingerprint, receipt) => command('SET', key('booking:' + fingerprint), receipt),
     releaseBooking: fingerprint => command('DEL', key('booking:' + fingerprint)),
-    lockInstall: async owner => await command('SET', key('install-lock'), owner, 'NX', 'EX', 45) === 'OK',
+    lockInstall: async owner => await command('SET', key('install-lock'), owner, 'NX', 'EX', 75) === 'OK',
     unlockInstall: owner => command('EVAL',
       "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
       1, key('install-lock'), owner),
