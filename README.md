@@ -2,6 +2,8 @@
 
 A private HighLevel Marketplace demo for one sandbox location. The connection check is available at `/probe`; the booking desk is at `/`.
 
+[Why the booking desk starts with a single location](https://www.hrushi.tech/projects/agency-booking-desk/)
+
 ## Run locally
 
 Use Node.js 24 LTS with SQLite support.
